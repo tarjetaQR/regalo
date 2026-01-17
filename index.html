@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarjeta de Regalo</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f7f7f7;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+.card {
+  background: white;
+  padding: 30px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,.1);
+}
+h1 { color: #2e7d32; }
+.error { color: #c62828; }
+.value { font-size: 32px; font-weight: bold; margin: 20px 0; }
+button {
+  background: #2e7d32;
+  color: white;
+  border: none;
+  padding: 14px 20px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+input {
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  width: 80%;
+}
+#mensaje { margin-top: 10px; color: red; }
+</style>
+</head>
+<body>
+
+<div class="card" id="content">
+  <p>Validando tarjeta…</p>
+</div>
+
+<script>
+// ----- CONFIGURACIÓN -----
+const apiURL = "https://script.google.com/macros/s/AKfycbzb862skft7g4CTrDP3K-g9OR7fy22rncs35sMYDKxmw_HQgPpaKmicvCEKi4YGs-bc/exec"; // <- URL de tu Apps Script
+// -------------------------
+
+// Función para leer el ID directamente del QR
+// El QR debe codificar la URL completa incluyendo el ID, ejemplo:
+// https://tusitio.com/index.html?id=0001
+const params = new URLSearchParams(window.location.search);
+const id = params.get("id");
+
+// Función para renderizar la tarjeta según el estado
+function renderContent(status, fecha, caja) {
+  const c = document.getElementById("content");
+
+  if(status === "ACTIVO") {
+    c.innerHTML = `
+      <h1>🎁 Tarjeta de Regalo Activa</h1>
+      <p>Valor disponible:</p>
+      <div class="value">$50.000 COP</div>
+      <p>Preséntala al personal para redimirla.</p>
+      <p><strong>Uso único</strong></p>
+      <input type="text" id="inputCaja" placeholder="Nombre de caja/personal" />
+      <button onclick="redimir()">Marcar como USADO</button>
+      <p id="mensaje"></p>
+    `;
+  } else if(status === "USADO") {
+    c.innerHTML = `
+      <h1 class="error">❌ Tarjeta Ya Usada</h1>
+      <p>Redimida el: ${fecha}<br>Por: ${caja}</p>
+    `;
+  } else {
+    c.innerHTML = `
+      <h1 class="error">⚠️ Código no válido</h1>
+      <p>Este código no existe.</p>
+    `;
+  }
+}
+
+// Función para marcar la tarjeta como USADA
+function redimir() {
+  const caja = document.getElementById("inputCaja").value;
+  if(caja.trim() === "") {
+    document.getElementById("mensaje").innerText = "Por favor ingresa el nombre de la caja/personal.";
+    return;
+  }
+
+  fetch(`${apiURL}?id=${id}&accion=redimir&caja=${encodeURIComponent(caja)}`)
+    .then(res => res.json())
+    .then(data => {
+      if(data.status === "USADO") {
+        renderContent("USADO", data.fecha, data.caja);
+      } else {
+        document.getElementById("mensaje").innerText = "Error al redimir. Intenta nuevamente.";
+      }
+    })
+    .catch(err => {
+      document.getElementById("mensaje").innerText = "Error de conexión.";
+      console.error(err);
+    });
+}
+
+// Validación inicial al cargar la página
+if(!id) {
+  // Si no se detecta ID en la URL
+  document.getElementById("content").innerHTML = `
+    <h1 class="error">⚠️ QR no válido</h1>
+    <p>Este QR no contiene un ID válido.</p>
+  `;
+} else {
+  // Consulta al Apps Script
+  fetch(`${apiURL}?id=${id}`)
+    .then(res => res.json())
+    .then(data => renderContent(data.status, data.fecha, data.caja))
+    .catch(err => {
+      document.getElementById("content").innerHTML = `
+        <h1 class="error">⚠️ Error de conexión</h1>
+        <p>No se pudo validar la tarjeta.</p>
+      `;
+      console.error(err);
+    });
+}
+</script>
+
+</body>
+</html>
